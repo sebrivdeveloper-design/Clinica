@@ -51,7 +51,7 @@ npm run dev                     # abrir http://localhost:5180
 | `GET /api/agenda/disponible?idMedico=` | Pendiente PL/SQL → 501 |
 | `POST /api/citas` | Pendiente PL/SQL → 501 |
 | `PUT /api/citas/{id}/cancelar` | Pendiente PL/SQL → 501 |
-| `POST /api/citas/cancelacion-masiva` | Pendiente PL/SQL → 501 |
+| `POST /api/citas/cancelacion-masiva` | `PKG_CANCELACION_MASIVA.PRO_CANCELAR_CITAS_MEDICO` (HU09) |
 | `POST /api/historias` · `GET /api/historias` | Pendiente PL/SQL → 501 |
 | `POST /api/recetas` · `POST /api/recetas/{id}/detalle` | Pendiente PL/SQL → 501 |
 | `POST /api/recetas/detalle/{id}/entrega` | Pendiente PL/SQL → 501 |
@@ -97,7 +97,7 @@ espera el frontend (`src/types/*.ts`). El frontend no necesita cambios.
 |---|---|
 | `POST /api/citas` | `{ idPaciente, idAgenda, observacion? }` |
 | `PUT /api/citas/{id}/cancelar` | `{ observacion? }` (opcional) |
-| `POST /api/citas/cancelacion-masiva` | `{ idMedico, desde: "yyyy-MM-dd", hasta: "yyyy-MM-dd", observacion? }` |
+| `POST /api/citas/cancelacion-masiva` | `{ idMedico, fecha: "yyyy-MM-dd", observacion }` (Oracle exige la observación: es el motivo) |
 | `POST /api/historias` | `{ idCita, diagnostico, notasMedicas? }` |
 | `POST /api/recetas` | `{ idHistoria }` |
 | `POST /api/recetas/{id}/detalle` | `{ idMedicamento, cantidad, dosis }` |

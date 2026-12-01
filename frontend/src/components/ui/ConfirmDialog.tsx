@@ -7,6 +7,9 @@ interface Props {
   titulo: string;
   children?: ReactNode;
   textoConfirmar?: string;
+  textoCancelar?: string;
+  /** Bloquea el botón de confirmar (por ejemplo, si falta un dato del cuerpo). */
+  deshabilitado?: boolean;
   peligro?: boolean;
   cargando?: boolean;
   alConfirmar: () => void;
@@ -19,6 +22,8 @@ export function ConfirmDialog({
   titulo,
   children,
   textoConfirmar = 'Confirmar',
+  textoCancelar = 'Cancelar',
+  deshabilitado,
   peligro,
   cargando,
   alConfirmar,
@@ -53,9 +58,9 @@ export function ConfirmDialog({
         <div className="modal__cuerpo">{children}</div>
         <div className="modal__acciones">
           <Button ref={cancelarRef} variante="secundario" onClick={alCancelar} disabled={cargando}>
-            Cancelar
+            {textoCancelar}
           </Button>
-          <Button variante={peligro ? 'peligro' : 'primario'} onClick={alConfirmar} cargando={cargando}>
+          <Button variante={peligro ? 'peligro' : 'primario'} onClick={alConfirmar} cargando={cargando} disabled={deshabilitado}>
             {textoConfirmar}
           </Button>
         </div>
