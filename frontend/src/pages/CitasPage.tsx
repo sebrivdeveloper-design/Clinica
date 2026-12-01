@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useCallback, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { CalendarCheck, CalendarPlus, CalendarX, CalendarX2 } from 'lucide-react';
 import { useSesion } from '../auth/AuthContext';
@@ -24,10 +24,7 @@ export default function CitasPage() {
     { id: 'reservar', etiqueta: 'Reservar', icono: <CalendarPlus size={16} /> },
     ...(veCitasDePaciente ? [{ id: 'mias', etiqueta: sesion.rol === 'PACIENTE' ? 'Mis citas' : 'Citas de un paciente', icono: <CalendarCheck size={16} /> }] : []),
     ...(gestionaCitas
-      ? [
-          { id: 'cancelar', etiqueta: 'Cancelar', icono: <CalendarX size={16} /> },
-          { id: 'masiva', etiqueta: 'Cancelación masiva', icono: <CalendarX2 size={16} /> },
-        ]
+      ? [{ id: 'masiva', etiqueta: 'Cancelación masiva', icono: <CalendarX2 size={16} /> }]
       : []),
   ];
   const [activa, setActiva] = useState('reservar');
@@ -38,7 +35,6 @@ export default function CitasPage() {
       {pestanas.length > 1 && <Tabs pestanas={pestanas} activa={activa} alCambiar={setActiva} />}
       {activa === 'reservar' && <ReservarCita />}
       {activa === 'mias' && veCitasDePaciente && <MisCitas />}
-      {activa === 'cancelar' && gestionaCitas && <CancelarCita />}
       {activa === 'masiva' && gestionaCitas && <CancelacionMasiva />}
     </>
   );
@@ -154,6 +150,7 @@ function ReservarCita() {
 
 function MisCitas() {
   const sesion = useSesion();
+  const toast = useToast();
   const esPaciente = sesion.rol === 'PACIENTE';
   const [idPaciente, setIdPaciente] = useState('');
   const elegido = enteroPositivo(idPaciente);
@@ -163,10 +160,30 @@ function MisCitas() {
   const consultar = esPaciente || elegido != null;
   const q = useConsulta(consultar ? (s) => citasService.misCitas(esPaciente ? undefined : (elegido ?? undefined), s) : null, [esPaciente, elegido]);
 
+  // Cancelación (HU02) de la cita elegida en la tabla.
+  const [aCancelar, setACancelar] = useState<CitaPaciente | null>(null);
+  const [motivo, setMotivo] = useState('');
+  const envio = useEnvio(citasService.cancelar);
+  // Estable entre renders: ConfirmDialog devuelve el foco a su botón cada vez que cambia esta función.
+  const cerrar = useCallback(() => setACancelar(null), []);
+
+  async function cancelar() {
+    if (!aCancelar) return;
+    const r = await envio.ejecutar(aCancelar.idCita, { observacion: motivo.trim() });
+    if (r.ok) {
+      toast.mostrar({ tipo: 'exito', titulo: 'Cita cancelada', mensaje: `La cita ${aCancelar.idCita} fue cancelada.` });
+    }
+    // Si la cita ya no existe o cambió de estado se actualiza la tabla; con otro error se conserva el motivo para reintentar.
+    if (r.ok || r.error.codigo === 20002 || r.error.codigo === 20003) {
+      cerrar();
+      q.recargar();
+    }
+  }
+
   return (
     <Card
       titulo={esPaciente ? 'Mis citas' : 'Citas de un paciente'}
-      descripcion="Para cancelar una cita, use la opción de cancelación cuando esté disponible."
+      descripcion="Las citas pendientes se pueden cancelar desde la tabla."
       icono={<CalendarCheck size={20} />}
     >
       {!esPaciente && (
@@ -200,67 +217,51 @@ function MisCitas() {
                   ),
                 },
               ]}
+              acciones={(c) => (
+                // Misma regla de la HU02: solo citas Pendientes. Oracle la vuelve a validar.
+                <Button
+                  variante={c.estado === 'Pendiente' ? 'peligro' : 'secundario'}
+                  icono={<CalendarX size={16} />}
+                  aria-label={`Cancelar la cita ${c.idCita}`}
+                  title={c.estado === 'Pendiente' ? undefined : `No se puede cancelar: la cita está ${c.estado}`}
+                  disabled={c.estado !== 'Pendiente'}
+                  onClick={() => {
+                    setMotivo('');
+                    setACancelar(c);
+                  }}
+                >
+                  Cancelar
+                </Button>
+              )}
             />
           )}
         </EstadoConsulta>
       )}
-    </Card>
-  );
-}
-
-function CancelarCita() {
-  const toast = useToast();
-  const [idCita, setIdCita] = useState('');
-  const [observacion, setObservacion] = useState('');
-  const [confirmar, setConfirmar] = useState(false);
-  const envio = useEnvio(citasService.cancelar);
-  const cita = enteroPositivo(idCita);
-
-  async function ejecutar() {
-    if (cita == null) return;
-    const r = await envio.ejecutar(cita, { observacion: observacion.trim() || undefined });
-    setConfirmar(false);
-    if (r.ok) {
-      toast.mostrar({ tipo: 'exito', titulo: 'Cita cancelada', mensaje: `La cita ${cita} fue cancelada.` });
-      setIdCita('');
-      setObservacion('');
-    }
-  }
-
-  return (
-    <Card titulo="Cancelar cita" icono={<CalendarX size={20} />}>
-      <form
-        className="form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (cita != null) setConfirmar(true);
-        }}
-      >
-        <CampoTexto etiqueta="Número de cita" type="number" min={1} value={idCita} onChange={(e) => setIdCita(e.target.value)} required />
-        <CampoArea
-          etiqueta="Motivo de la cancelación"
-          maxLength={490}
-          rows={3}
-          value={observacion}
-          onChange={(e) => setObservacion(e.target.value)}
-          required
-        />
-        <div className="form__acciones">
-          <Button type="submit" variante="peligro" disabled={cita == null}>
-            Cancelar cita
-          </Button>
-        </div>
-      </form>
       <ConfirmDialog
-        abierto={confirmar}
-        titulo={`¿Cancelar la cita ${cita ?? ''}?`}
-        textoConfirmar="Sí, cancelar"
+        abierto={aCancelar != null}
+        titulo={`¿Cancelar la cita ${aCancelar?.idCita ?? ''}?`}
+        textoConfirmar="Sí, cancelar la cita"
+        textoCancelar="Volver"
         peligro
         cargando={envio.enviando}
-        alConfirmar={ejecutar}
-        alCancelar={() => setConfirmar(false)}
+        deshabilitado={motivo.trim() === ''}
+        alConfirmar={cancelar}
+        alCancelar={cerrar}
       >
-        <p>El horario quedará liberado si la base de datos aprueba la cancelación.</p>
+        <div className="form">
+          <p>
+            {aCancelar?.medico} — <strong>{formatearFecha(aCancelar?.fechaHoraInicio)}</strong>. El horario quedará libre.
+          </p>
+          <CampoArea
+            etiqueta="Motivo de la cancelación"
+            maxLength={490}
+            rows={3}
+            value={motivo}
+            onChange={(e) => setMotivo(e.target.value)}
+            disabled={envio.enviando}
+            required
+          />
+        </div>
       </ConfirmDialog>
     </Card>
   );
@@ -269,32 +270,33 @@ function CancelarCita() {
 function CancelacionMasiva() {
   const toast = useToast();
   const [idMedico, setIdMedico] = useState('');
-  const [desde, setDesde] = useState('');
-  const [hasta, setHasta] = useState('');
+  const [fecha, setFecha] = useState('');
   const [observacion, setObservacion] = useState('');
   const [confirmar, setConfirmar] = useState(false);
   const envio = useEnvio(citasService.cancelacionMasiva);
   const medico = enteroPositivo(idMedico);
-  const completo = medico != null && desde !== '' && hasta !== '';
+  const medicos = useConsulta((s) => citasService.medicos(s), []);
+  const nombreMedico = medicos.datos?.find((m) => m.idMedico === medico)?.nombre ?? '';
+  const completo = medico != null && fecha !== '' && observacion.trim() !== '';
 
   async function ejecutar() {
-    if (medico == null || !desde || !hasta) return;
-    const r = await envio.ejecutar({ idMedico: medico, desde, hasta, observacion: observacion.trim() || undefined });
+    if (medico == null || !completo) return;
+    const r = await envio.ejecutar({ idMedico: medico, fecha, observacion: observacion.trim() });
     setConfirmar(false);
     if (r.ok) {
       const n = leerId(r.datos, 'citasCanceladas', 'cantidad', 'total');
-      toast.mostrar({
-        tipo: 'exito',
-        titulo: 'Cancelación masiva realizada',
-        mensaje: n != null ? `Citas canceladas: ${n}` : undefined,
-      });
+      toast.mostrar(
+        n === 0
+          ? { tipo: 'info', titulo: 'No había citas para cancelar', mensaje: `${nombreMedico} no tiene citas pendientes el ${formatearFecha(fecha)}.` }
+          : { tipo: 'exito', titulo: 'Cancelación masiva realizada', mensaje: n != null ? `Citas canceladas: ${n}` : undefined },
+      );
     }
   }
 
   return (
     <Card
       titulo="Cancelación masiva"
-      descripcion="Cancela las citas de un médico en un rango de fechas."
+      descripcion="Cancela todas las citas pendientes de un médico en una fecha."
       icono={<CalendarX2 size={20} />}
     >
       <form
@@ -305,20 +307,33 @@ function CancelacionMasiva() {
         }}
       >
         <FilaFormulario>
-          <CampoTexto etiqueta="ID del médico" type="number" min={1} value={idMedico} onChange={(e) => setIdMedico(e.target.value)} required />
-          <CampoTexto etiqueta="Desde" type="date" value={desde} onChange={(e) => setDesde(e.target.value)} required />
-          <CampoTexto etiqueta="Hasta" type="date" min={desde || undefined} value={hasta} onChange={(e) => setHasta(e.target.value)} required />
+          <CampoSeleccion
+            etiqueta="Médico"
+            value={idMedico}
+            onChange={(e) => setIdMedico(e.target.value)}
+            ayuda={medicos.error ? 'No fue posible cargar los médicos.' : undefined}
+            required
+          >
+            <option value="">{medicos.cargando ? 'Cargando médicos…' : 'Seleccione un médico…'}</option>
+            {(medicos.datos ?? []).map((m) => (
+              <option key={m.idMedico} value={m.idMedico}>
+                {m.nombre} — {m.especialidad}
+              </option>
+            ))}
+          </CampoSeleccion>
+          <CampoTexto etiqueta="Fecha" type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} required />
         </FilaFormulario>
         <CampoArea
-          etiqueta="Motivo / observación"
-          maxLength={500}
+          etiqueta="Motivo de la cancelación"
+          maxLength={490}
           rows={3}
           value={observacion}
           onChange={(e) => setObservacion(e.target.value)}
+          required
         />
         <div className="form__acciones">
           <Button type="submit" variante="peligro" disabled={!completo}>
-            Cancelar citas del periodo
+            Cancelar citas de la fecha
           </Button>
         </div>
       </form>
@@ -332,8 +347,8 @@ function CancelacionMasiva() {
         alCancelar={() => setConfirmar(false)}
       >
         <p>
-          Se cancelarán las citas del médico <strong>{idMedico}</strong> entre <strong>{desde}</strong> y{' '}
-          <strong>{hasta}</strong>. Esta acción no se puede deshacer desde la aplicación.
+          Se cancelarán todas las citas pendientes de <strong>{nombreMedico}</strong> el{' '}
+          <strong>{formatearFecha(fecha)}</strong>. Esta acción no se puede deshacer desde la aplicación.
         </p>
       </ConfirmDialog>
     </Card>

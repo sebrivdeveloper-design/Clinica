@@ -26,8 +26,7 @@ export interface CancelarCitaRequest {
 
 export interface CancelacionMasivaRequest {
   idMedico: number;
-  desde: string; // yyyy-MM-dd
-  hasta: string; // yyyy-MM-dd
+  fecha: string; // yyyy-MM-dd
   observacion?: string;
 }
 

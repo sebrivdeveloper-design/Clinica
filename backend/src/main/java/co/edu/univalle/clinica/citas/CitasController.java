@@ -42,8 +42,7 @@ public class CitasController {
 
     public record CancelacionMasivaRequest(
             @NotNull @Positive Long idMedico,
-            @NotNull LocalDate desde,
-            @NotNull LocalDate hasta,
+            @NotNull LocalDate fecha,
             @Size(max = 500) String observacion) {
     }
 

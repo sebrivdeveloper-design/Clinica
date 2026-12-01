@@ -1,6 +1,7 @@
 package co.edu.univalle.clinica.citas;
 
 import java.sql.CallableStatement;
+import java.sql.Date;
 import java.sql.ResultSet;
 import java.sql.Timestamp;
 import java.sql.Types;
@@ -11,7 +12,6 @@ import org.springframework.stereotype.Repository;
 
 import co.edu.univalle.clinica.citas.CitasController.CancelacionMasivaRequest;
 import co.edu.univalle.clinica.citas.CitasController.ReservaCitaRequest;
-import co.edu.univalle.clinica.error.OperacionPendienteException;
 import co.edu.univalle.clinica.oracle.ContextoOracle;
 import co.edu.univalle.clinica.oracle.CursorMapper;
 import co.edu.univalle.clinica.seguridad.UsuarioSesion;
@@ -23,7 +23,7 @@ import oracle.jdbc.OracleTypes;
  *
  * HU01 conectada: agendaDisponible, reservar y misCitas (PKG_CITAS).
  * HU02 conectada: cancelar (PKG_CITAS.PRO_CANCELAR_CITA).
- * PENDIENTE (HU09): cancelacionMasiva.
+ * HU09 conectada: cancelacionMasiva (PKG_CANCELACION_MASIVA.PRO_CANCELAR_CITAS_MEDICO).
  */
 @Repository
 public class CitasRepository {
@@ -104,10 +104,25 @@ public class CitasRepository {
         });
     }
 
+    /**
+     * PKG_CANCELACION_MASIVA.PRO_CANCELAR_CITAS_MEDICO(idMedico, fecha, motivo, OUT canceladas) (HU09).
+     * Oracle valida permisos y datos, cancela, audita cada cita y hace el COMMIT.
+     */
     public Map<String, Object> cancelacionMasiva(UsuarioSesion u, CancelacionMasivaRequest req) {
         return contexto.ejecutar(u, con -> {
-            // Procedimiento pendiente (HU09): cancelación masiva (idMedico, desde, hasta, observacion) -> cantidad.
-            throw new OperacionPendienteException("Cancelación masiva de citas");
+            try (CallableStatement cs = con.prepareCall(
+                    "{call PKG_CANCELACION_MASIVA.PRO_CANCELAR_CITAS_MEDICO(?, ?, ?, ?)}")) {
+                cs.setLong(1, req.idMedico());
+                cs.setDate(2, Date.valueOf(req.fecha()));
+                if (req.observacion() == null) {
+                    cs.setNull(3, Types.VARCHAR);
+                } else {
+                    cs.setString(3, req.observacion());
+                }
+                cs.registerOutParameter(4, Types.NUMERIC);
+                cs.execute();
+                return Map.of("citasCanceladas", cs.getInt(4));
+            }
         });
     }
 }
