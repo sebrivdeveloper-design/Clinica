@@ -1,2 +1,7 @@
-/** El contenido del resumen lo define el procedimiento de reportes (pendiente). */
-export type ResumenReporte = Record<string, unknown>;
+
+/** Indicadores devueltos por PKG_REPORTES.PRO_RESUMEN_PERIODO. */
+export interface ResumenReporte {
+  citasAtendidas: number;
+  citasCanceladas: number;
+  recetasEmitidas: number;
+}
