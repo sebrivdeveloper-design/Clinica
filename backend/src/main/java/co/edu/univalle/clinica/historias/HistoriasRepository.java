@@ -1,5 +1,9 @@
+
 package co.edu.univalle.clinica.historias;
 
+import java.sql.CallableStatement;
+import java.sql.Types;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -10,10 +14,6 @@ import co.edu.univalle.clinica.historias.HistoriasController.HistoriaRequest;
 import co.edu.univalle.clinica.oracle.ContextoOracle;
 import co.edu.univalle.clinica.seguridad.UsuarioSesion;
 
-/**
- * Punto ÚNICO de integración con los procedimientos PL/SQL de historias clínicas.
- * PENDIENTE (equipo PL/SQL): reemplazar cada "throw" por la llamada al procedimiento.
- */
 @Repository
 public class HistoriasRepository {
 
@@ -25,14 +25,31 @@ public class HistoriasRepository {
 
     public Map<String, Object> registrar(UsuarioSesion u, HistoriaRequest req) {
         return contexto.ejecutar(u, con -> {
-            // Procedimiento pendiente: registrar consulta (idCita, diagnostico, notasMedicas) -> id de la historia.
-            throw new OperacionPendienteException("Registrar historia clínica");
+            try (CallableStatement cs = con.prepareCall(
+                    "{call PKG_HISTORIA.REGISTRAR_CONSULTA(?, ?, ?, ?)}")) {
+
+                cs.setLong(1, req.idCita());
+                cs.setString(2, req.diagnostico());
+
+                if (req.notasMedicas() == null || req.notasMedicas().isBlank()) {
+                    cs.setNull(3, Types.VARCHAR);
+                } else {
+                    cs.setString(3, req.notasMedicas());
+                }
+
+                cs.registerOutParameter(4, Types.NUMERIC);
+                cs.execute();
+
+                Map<String, Object> resultado = new LinkedHashMap<>();
+                resultado.put("idHistoria", cs.getLong(4));
+
+                return resultado;
+            }
         });
     }
 
     public List<Map<String, Object>> listar(UsuarioSesion u) {
         return contexto.ejecutar(u, con -> {
-            // Procedimiento pendiente: consultar historias visibles para el usuario (SYS_REFCURSOR -> CursorMapper).
             throw new OperacionPendienteException("Consultar historias clínicas");
         });
     }
