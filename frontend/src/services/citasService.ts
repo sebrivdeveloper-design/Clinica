@@ -8,6 +8,7 @@ import type {
   CancelacionMasivaRequest,
   CancelarCitaRequest,
   ReservaCitaRequest,
+  CitaPorAtender,
 } from '../types/citas';
 
 /**
@@ -28,7 +29,9 @@ export const citasService = {
   /** GET /api/citas/mias?idPaciente= — el paciente recibe siempre las suyas. */
   misCitas: (idPaciente?: number, signal?: AbortSignal) =>
     http.get<CitaPaciente[]>('/api/citas/mias', { query: { idPaciente }, signal }),
-
+/** GET /api/citas/por-atender?fecha=yyyy-MM-dd — citas pendientes del médico en sesión. */
+porAtender: (fecha: string, signal?: AbortSignal) =>
+  http.get<CitaPorAtender[]>('/api/citas/por-atender', { query: { fecha }, signal }),
   /** POST /api/citas */
   reservar: (datos: ReservaCitaRequest) => http.post<ResultadoOperacion>('/api/citas', datos),
 

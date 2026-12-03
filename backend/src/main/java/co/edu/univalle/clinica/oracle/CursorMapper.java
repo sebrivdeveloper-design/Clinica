@@ -40,6 +40,9 @@ public final class CursorMapper {
                     v = t.toLocalDateTime();
                 } else if (v instanceof java.sql.Date d) {
                     v = d.toLocalDate();
+                } else if (v instanceof java.sql.Clob c) {
+                v = c.getSubString(1, (int) c.length());
+                // c.free();  // opcional: libera el CLOB
                 }
                 fila.put(nombres[i], v);
             }

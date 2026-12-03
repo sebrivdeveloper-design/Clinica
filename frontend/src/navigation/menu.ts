@@ -47,7 +47,7 @@ export const MENU: ItemMenu[] = [
     etiqueta: 'Historias clínicas',
     descripcion: 'Consultar historias registradas',
     icono: FileText,
-    roles: ['ADMINISTRADOR', 'MEDICO', 'PACIENTE'],
+    roles: ['MEDICO', ],
   },
   {
     ruta: '/consultas',

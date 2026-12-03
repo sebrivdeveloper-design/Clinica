@@ -24,7 +24,7 @@ export default function HistoriasPage() {
   return (
     <>
       <PageHeader
-        titulo={sesion.rol === 'PACIENTE' ? 'Mi historia clínica' : 'Historias clínicas'}
+        titulo="Historias clínicas"
         descripcion="La base de datos determina qué registros puede ver cada usuario."
         acciones={
           <Button variante="secundario" icono={<RefreshCw size={16} />} onClick={q.recargar} disabled={q.cargando}>
