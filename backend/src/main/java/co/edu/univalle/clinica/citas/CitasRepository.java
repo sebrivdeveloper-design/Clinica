@@ -5,6 +5,7 @@ import java.sql.Date;
 import java.sql.ResultSet;
 import java.sql.Timestamp;
 import java.sql.Types;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
@@ -125,4 +126,21 @@ public class CitasRepository {
             }
         });
     }
+    /** PKG_CITAS.PRO_CITAS_POR_ATENDER(fecha, OUT cursor). Solo MEDICO; Oracle filtra por el médico en sesión. */
+public List<Map<String, Object>> citasPorAtender(UsuarioSesion u, LocalDate fecha) {
+    return contexto.ejecutar(u, con -> {
+        try (CallableStatement cs = con.prepareCall("{call PKG_CITAS.PRO_CITAS_POR_ATENDER(?, ?)}")) {
+            if (fecha == null) {
+                cs.setNull(1, Types.DATE);
+            } else {
+                cs.setDate(1, Date.valueOf(fecha));
+            }
+            cs.registerOutParameter(2, OracleTypes.CURSOR);
+            cs.execute();
+            try (ResultSet rs = (ResultSet) cs.getObject(2)) {
+                return CursorMapper.aLista(rs);
+            }
+        }
+    });
+}
 }

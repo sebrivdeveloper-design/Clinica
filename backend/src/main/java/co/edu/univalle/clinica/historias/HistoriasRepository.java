@@ -2,16 +2,18 @@
 package co.edu.univalle.clinica.historias;
 
 import java.sql.CallableStatement;
+import java.sql.ResultSet;
 import java.sql.Types;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-
+import oracle.jdbc.OracleTypes;
 import org.springframework.stereotype.Repository;
 
-import co.edu.univalle.clinica.error.OperacionPendienteException;
 import co.edu.univalle.clinica.historias.HistoriasController.HistoriaRequest;
 import co.edu.univalle.clinica.oracle.ContextoOracle;
+import co.edu.univalle.clinica.oracle.CursorMapper;
+
 import co.edu.univalle.clinica.seguridad.UsuarioSesion;
 
 @Repository
@@ -48,9 +50,15 @@ public class HistoriasRepository {
         });
     }
 
-    public List<Map<String, Object>> listar(UsuarioSesion u) {
-        return contexto.ejecutar(u, con -> {
-            throw new OperacionPendienteException("Consultar historias clínicas");
-        });
-    }
+   public List<Map<String, Object>> listar(UsuarioSesion u) {
+    return contexto.ejecutar(u, con -> {
+        try (CallableStatement cs = con.prepareCall("{call PKG_HISTORIA.PRO_LISTAR_HISTORIAS(?)}")) {
+            cs.registerOutParameter(1, OracleTypes.CURSOR);
+            cs.execute();
+            try (ResultSet rs = (ResultSet) cs.getObject(1)) {
+                return CursorMapper.aLista(rs);
+            }
+        }
+    });
+}
 }

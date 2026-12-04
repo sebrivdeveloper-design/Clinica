@@ -58,3 +58,13 @@ export interface CitaPaciente {
   puedeCancelar: 'S' | 'N';
   [extra: string]: unknown;
 }
+/** Cita pendiente del médico en sesión (PKG_CITAS.PRO_CITAS_POR_ATENDER). */
+export interface CitaPorAtender {
+  idCita: number;
+  idAgenda: number;
+  fechaHoraInicio: string;
+  fechaHoraFin: string;
+  paciente: string;
+  documento: string;
+  [extra: string]: unknown;
+}

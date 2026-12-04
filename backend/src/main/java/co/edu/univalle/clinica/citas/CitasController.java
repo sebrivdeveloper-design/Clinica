@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -83,4 +84,9 @@ public class CitasController {
             @Valid @RequestBody CancelacionMasivaRequest req) {
         return repo.cancelacionMasiva(UsuarioSesion.desde(jwt), req);
     }
+    @GetMapping("/citas/por-atender")
+public List<Map<String, Object>> citasPorAtender(@AuthenticationPrincipal Jwt jwt,
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fecha) {
+    return repo.citasPorAtender(UsuarioSesion.desde(jwt), fecha);
+}
 }

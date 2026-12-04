@@ -8,7 +8,8 @@ import java.sql.Types;
 import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
-
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import co.edu.univalle.clinica.seguridad.UsuarioSesion;
 
 /**
@@ -20,22 +21,25 @@ import co.edu.univalle.clinica.seguridad.UsuarioSesion;
 public class ContextoOracle {
 
     private final JdbcTemplate jdbc;
-
+    private static final Logger log = LoggerFactory.getLogger(ContextoOracle.class);
     public ContextoOracle(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
     }
 
     public <T> T ejecutar(UsuarioSesion usuario, ConnectionCallback<T> trabajo) {
-        return jdbc.execute((Connection con) -> {
-            establecer(con, usuario);
+    return jdbc.execute((Connection con) -> {
+        establecer(con, usuario);
+        try {
+            return trabajo.doInConnection(con);
+        } finally {
             try {
-                return trabajo.doInConnection(con);
-            } finally {
                 limpiar(con);
+            } catch (SQLException e) {
+                log.error("No se pudo limpiar PKG_CONTEXTO", e);
             }
-        });
-    }
-
+        }
+    });
+}
     private void establecer(Connection con, UsuarioSesion u) throws SQLException {
         try (CallableStatement cs = con.prepareCall("{call PKG_CONTEXTO.SET_USUARIO(?, ?, ?)}")) {
             cs.setLong(1, u.idUsuario());
