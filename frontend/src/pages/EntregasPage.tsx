@@ -1,5 +1,5 @@
-import { useCallback, useState } from 'react';
-import { PackageCheck, RefreshCw } from 'lucide-react';
+import { useCallback, useMemo, useState } from 'react';
+import { PackageCheck, RefreshCw, Search } from 'lucide-react';
 import { farmaciaService } from '../services/farmaciaService';
 import { useConsulta } from '../hooks/useConsulta';
 import { useEnvio } from '../hooks/useEnvio';
@@ -26,6 +26,14 @@ export default function EntregasPage() {
   const [seleccionado, setSeleccionado] = useState<DetallePendiente | null>(null);
   const [cantidad, setCantidad] = useState('');
   const cant = enteroPositivo(cantidad);
+
+  // Búsqueda por número de receta, solo sobre lo que ya devolvió Oracle (presentación).
+  const [busqueda, setBusqueda] = useState('');
+  const recetaBuscada = busqueda.trim();
+  const filtradas = useMemo(() => {
+    if (!q.datos || !recetaBuscada) return q.datos;
+    return q.datos.filter((d) => String(d.idReceta) === recetaBuscada);
+  }, [q.datos, recetaBuscada]);
 
   function abrir(d: DetallePendiente) {
     setSeleccionado(d);
@@ -67,8 +75,35 @@ export default function EntregasPage() {
         }
       />
 
-      <Card titulo="Pendientes por entregar" icono={<PackageCheck size={20} />}>
-        <EstadoConsulta {...q} textoVacio="No hay medicamentos pendientes de entrega." alReintentar={q.recargar}>
+      <Card
+        titulo="Pendientes por entregar"
+        icono={<PackageCheck size={20} />}
+        acciones={
+          q.datos && q.datos.length > 0 ? (
+            <div className="input-icono input-icono--compacto">
+              <Search size={16} aria-hidden />
+              <input
+                className="input"
+                inputMode="numeric"
+                placeholder="Buscar por N.º de receta…"
+                aria-label="Buscar por número de receta"
+                value={busqueda}
+                onChange={(e) => setBusqueda(e.target.value.replace(/\D/g, ''))}
+              />
+            </div>
+          ) : undefined
+        }
+      >
+        <EstadoConsulta
+          {...q}
+          datos={filtradas}
+          textoVacio={
+            recetaBuscada
+              ? `La receta ${recetaBuscada} no tiene medicamentos pendientes de entrega.`
+              : 'No hay medicamentos pendientes de entrega.'
+          }
+          alReintentar={q.recargar}
+        >
           {(filas) => (
             <DataTable<DetallePendiente>
               filas={filas}

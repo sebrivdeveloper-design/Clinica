@@ -1,16 +1,21 @@
 import { useMemo, useState } from 'react';
 import { FileText, RefreshCw, Search } from 'lucide-react';
-import { useSesion } from '../auth/AuthContext';
 import { historiaService } from '../services/historiaService';
 import { useConsulta } from '../hooks/useConsulta';
-import { Card, PageHeader } from '../components/ui/Card';
+import { Badge, Card, PageHeader } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { DataTable } from '../components/ui/DataTable';
 import { EstadoConsulta } from '../components/ui/Feedback';
 import type { HistoriaClinica } from '../types/historia';
 
+/** Solo presentación: el estado real de la receta lo deduce Oracle. */
+function tonoReceta(estado: string): 'exito' | 'alerta' | 'neutro' {
+  if (estado === 'Entregada') return 'exito';
+  if (estado === 'Parcial') return 'alerta';
+  return 'neutro';
+}
+
 export default function HistoriasPage() {
-  const sesion = useSesion();
   const q = useConsulta((s) => historiaService.listar(s), []);
   const [filtro, setFiltro] = useState('');
 
@@ -61,6 +66,13 @@ export default function HistoriasPage() {
                 { clave: 'fechaAtencion', titulo: 'Fecha de atención' },
                 { clave: 'diagnostico', titulo: 'Diagnóstico' },
                 { clave: 'notasMedicas', titulo: 'Notas', render: (h) => <span className="texto-largo">{h.notasMedicas ?? '—'}</span> },
+                { clave: 'idReceta', titulo: 'Receta', render: (h) => h.idReceta ?? '—' },
+                {
+                  clave: 'estadoReceta',
+                  titulo: 'Estado de la receta',
+                  render: (h) =>
+                    h.estadoReceta ? <Badge tono={tonoReceta(h.estadoReceta)}>{h.estadoReceta}</Badge> : <Badge>Sin receta</Badge>,
+                },
               ]}
             />
           )}
