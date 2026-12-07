@@ -5,6 +5,10 @@ export interface HistoriaClinica {
   diagnostico: string;
   notasMedicas?: string | null;
   fechaAtencion: string;
+  /** Receta de la historia (null si aún no tiene). */
+  idReceta?: number | null;
+  /** Estado de la receta según TBL_PARAMETROS: No entregada, Parcial o Entregada. */
+  estadoReceta?: string | null;
   [extra: string]: unknown;
 }
 
